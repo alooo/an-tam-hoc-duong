@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('color-scheme');
+          var meta = document.querySelector('meta[name="color-scheme"]');
+          if (meta) {
+            meta.content = stored === 'dark' || stored === 'light' ? stored : 'light dark';
+          }
+          var isDark =
+            stored === 'dark' ||
+            (!stored &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.classList.toggle('dark', isDark);
+        } catch (e) {}
+      })();
+    </script>
+    <title>An Tâm Học Đường – Nền tảng Sức khỏe Tâm lý &amp; Phòng chống Bạo lực học đường</title>
+    <meta
+      name="description"
+      content="Giải pháp công nghệ sàng lọc tâm lý 3 lớp và hộp thư ẩn danh 2 chiều giúp nhà trường phát hiện sớm, bảo vệ học sinh THCS an toàn."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-sage-50 text-slate-900 antialiased dark:bg-[#0f1714] dark:text-slate-100">
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
