@@ -10,6 +10,7 @@
     <meta name="theme-color" content="#528d68" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="canonical" href="https://an-toan-hoc-duong.netlify.app/" />
     <script>
       (function () {
         try {
@@ -29,20 +30,102 @@
         }
       })();
     </script>
-    <title>An Tâm Học Đường – Sổ tay Sức khỏe Tâm lý & Phòng chống Bạo lực học đường</title>
+    <title>An Tâm Học Đường – Sổ tay Sức khỏe Tâm lý &amp; Phòng chống Bạo lực học đường</title>
     <meta
       name="description"
-      content="Ứng dụng hỗ trợ sức khỏe tâm lý và phòng chống bạo lực học đường ẩn danh 2 chiều cho học sinh THCS."
+      content="Dự án KHKT cấp THCS: An Tâm Học Đường – Sổ tay Sức khỏe Tâm lý & Phòng chống Bạo lực học đường ẩn danh/định danh 2 chiều, tích hợp sàng lọc 3 lớp, đồng bộ Firebase Firestore và Cloudinary."
+    />
+    <meta
+      name="keywords"
+      content="An Tâm Học Đường, KHKT THCS, sức khỏe tâm lý học đường, phòng chống bạo lực học đường, tư vấn tâm lý ẩn danh 2 chiều, DASS-21, SDQ, Tổng đài 111"
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:url" content="https://an-toan-hoc-duong.netlify.app/" />
+    <meta
+      property="og:title"
+      content="An Tâm Học Đường – Sổ tay Sức khỏe Tâm lý & Phòng chống Bạo lực học đường"
+    />
+    <meta
+      property="og:description"
+      content="Ứng dụng hỗ trợ học sinh THCS gửi tâm sự/tố giác ẩn danh hoặc định danh 2 chiều, sàng lọc nguy cơ 3 lớp thông minh và kết nối Tổ tư vấn tâm lý theo thời gian thực."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#faf9f6] text-stone-900 antialiased dark:bg-[#111312] dark:text-[#ededec]">
-    <div id="root"></div>
+  <body class="bg-sage-50 text-slate-900 antialiased dark:bg-[#0f1714] dark:text-slate-100">
+    <div id="root">
+      <div
+        style="min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;font-family:'Be Vietnam Pro',system-ui,sans-serif;"
+      >
+        <div
+          style="width:36px;height:36px;border:3px solid #cae0d0;border-top-color:#528d68;border-radius:9999px;animation:athd-spin 0.8s linear infinite;"
+          aria-hidden="true"
+        ></div>
+        <p style="margin:0;font-size:14px;font-weight:600;color:#345b44;">
+          Đang tải An Tâm Học Đường...
+        </p>
+        <style>@keyframes athd-spin{to{transform:rotate(360deg)}}</style>
+      </div>
+      <main style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;">
+        <h1>An Tâm Học Đường – Sổ tay Sức khỏe Tâm lý &amp; Phòng chống Bạo lực học đường</h1>
+        <p>
+          Dự án Khoa học Kỹ thuật (KHKT) cấp THCS giúp học sinh sẻ chia áp lực học tập, bạo lực
+          học đường theo 2 chế độ Ẩn danh hoặc Định danh kín, kết nối 2 chiều theo thời gian thực
+          với Tổ tư vấn tâm lý nhà trường.
+        </p>
+
+        <section>
+          <h2>4 Phân hệ chức năng chính</h2>
+          <ul>
+            <li>
+              <strong>1. Gửi Tâm sự &amp; Tố giác:</strong> Hỗ trợ 2 chế độ (Ẩn danh mặc định hoặc
+              Định danh kín với Tổ tư vấn), đính kèm ảnh/video minh chứng tự động xóa metadata EXIF
+              qua Cloudinary, cấp Mã bí mật (AT-XXXX) và PIN 4 số băm SHA-256.
+            </li>
+            <li>
+              <strong>2. Hộp thư 2 chiều:</strong> Học sinh dùng Mã hồ sơ và PIN 4 số để đọc phản
+              hồi từ Tổ tư vấn, nhắn tin kèm ảnh/video và có thể chủ động chuyển từ Ẩn danh sang
+              Định danh khi cần hỗ trợ trực tiếp.
+            </li>
+            <li>
+              <strong>3. Thư viện Kỹ năng &amp; Thư giãn:</strong> Bài tập thở 4-7-8 tương tác giúp
+              giảm lo âu tức thì cùng cẩm nang ứng phó áp lực thi cử, bạo lực học đường và công kích
+              mạng.
+            </li>
+            <li>
+              <strong>4. Góc Tổ Tư vấn (Dành cho Giáo viên):</strong> Bảng điều khiển thời gian thực
+              (PIN demo: 1234) tự động đẩy ca Mức Đỏ lên đầu, hiển thị biểu đồ thống kê, kho minh
+              chứng có lớp che mờ bảo vệ và xuất báo cáo ẩn danh theo Thông tư 31/2017/TT-BGDĐT.
+            </li>
+          </ul>
+        </section>
+
+        <section>
+          <h2>Nguyên lý Thuật toán Sàng lọc 3 Lớp</h2>
+          <ol>
+            <li>
+              <strong>Lớp 1 – Bộ lọc Ngữ cảnh Tuổi teen:</strong> Phân biệt tiếng lóng/nói quá học
+              đường với tín hiệu tự hại hoặc bạo lực thực sự để chống báo động giả.
+            </li>
+            <li>
+              <strong>Lớp 2 – Thang đo Tâm lý DASS-21/SDQ &amp; Hybrid AI:</strong> Mở 4 câu hỏi
+              nhanh khi có dấu hiệu căng thẳng, kết hợp phân tích AI và bộ chấm điểm nội bộ để phân
+              loại Mức Xanh, Mức Vàng, Mức Đỏ.
+            </li>
+            <li>
+              <strong>Lớp 3 – Định tuyến Hỗ trợ &amp; Giao thức 111:</strong> Cung cấp kỹ năng tự
+              chăm sóc cho Mức Xanh/Vàng và nút gọi khẩn Tổng đài Quốc gia Bảo vệ Trẻ em 111 cho Mức
+              Đỏ.
+            </li>
+          </ol>
+        </section>
+      </main>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

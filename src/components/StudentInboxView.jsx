@@ -7,6 +7,7 @@ import {
   LogOut,
   MessageCircle,
   PhoneCall,
+  Play,
   Send,
   ShieldCheck,
   Sparkles,
@@ -19,8 +20,9 @@ import {
   subscribeCaseByCode,
   verifyCaseAccess,
 } from '../services/db';
-import { uploadEvidenceImage } from '../services/cloudinary';
+import { getOptimizedCloudinaryUrl, uploadMediaEvidence } from '../services/storage';
 import { RISK_META } from '../utils/riskAnalyzer';
+import ModalDialog from './ModalDialog';
 
 function formatTime(iso) {
   if (!iso) return '';
@@ -38,14 +40,17 @@ export default function StudentInboxView({ prefillCredentials, onClearPrefill })
   const [codeInput, setCodeInput] = useState(prefillCredentials?.code || '');
   const [pinInput, setPinInput] = useState(prefillCredentials?.pin || '');
   const [authError, setAuthError] = useState('');
+  const [lockedSeconds, setLockedSeconds] = useState(0);
   const [verifying, setVerifying] = useState(false);
 
   const [activeCode, setActiveCode] = useState('');
   const [caseData, setCaseData] = useState(null);
   const [replyText, setReplyText] = useState('');
-  const [pendingImage, setPendingImage] = useState('');
-  const [uploadingImage, setUploadingImage] = useState(false);
+  const [pendingFiles, setPendingFiles] = useState([]); // [{ file, previewUrl, type, name }]
+  const [uploadError, setUploadError] = useState('');
+  const [uploadingMedia, setUploadingMedia] = useState(false);
   const [sending, setSending] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState(null);
 
   // Chuyển từ Ẩn danh sang Định danh
   const [showDisclosureForm, setShowDisclosureForm] = useState(false);
@@ -86,15 +91,28 @@ export default function StudentInboxView({ prefillCredentials, onClearPrefill })
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [caseData?.messages?.length]);
 
+  useEffect(() => {
+    if (lockedSeconds <= 0) return undefined;
+    const timer = setInterval(() => {
+      setLockedSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [lockedSeconds]);
+
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (lockedSeconds > 0) return;
     setVerifying(true);
     setAuthError('');
     try {
       const res = await verifyCaseAccess(codeInput, pinInput);
       if (!res.ok) {
+        if (res.remainingSeconds > 0) {
+          setLockedSeconds(res.remainingSeconds);
+        }
         setAuthError(res.error);
       } else {
+        setLockedSeconds(0);
         setActiveCode(res.caseData.id);
         setCaseData(res.caseData);
       }
@@ -103,30 +121,76 @@ export default function StudentInboxView({ prefillCredentials, onClearPrefill })
     }
   };
 
-  const handlePickChatImage = async (e) => {
-    const file = e.target.files?.[0];
+  const handlePickChatMedia = (e) => {
+    const files = Array.from(e.target.files || []);
     e.target.value = '';
-    if (!file) return;
-    setUploadingImage(true);
-    try {
-      const uploaded = await uploadEvidenceImage(file);
-      setPendingImage(uploaded.url);
-    } catch {
-      /* ignore */
-    } finally {
-      setUploadingImage(false);
+    if (files.length === 0) return;
+
+    setUploadError('');
+    const next = [...pendingFiles];
+    for (const file of files) {
+      if (next.length >= 3) {
+        setUploadError('Tối đa 3 tệp ảnh/video cho mỗi tin nhắn.');
+        break;
+      }
+      const isImage = file.type.startsWith('image/');
+      const isVideo = file.type.startsWith('video/');
+      if (!isImage && !isVideo) {
+        setUploadError('Chỉ hỗ trợ chọn tệp hình ảnh hoặc video.');
+        continue;
+      }
+      if (isImage && file.size > 5 * 1024 * 1024) {
+        setUploadError(`Ảnh "${file.name}" vượt quá 5MB.`);
+        continue;
+      }
+      if (isVideo && file.size > 25 * 1024 * 1024) {
+        setUploadError(`Video "${file.name}" vượt quá 25MB.`);
+        continue;
+      }
+      next.push({
+        file,
+        previewUrl: URL.createObjectURL(file),
+        type: isImage ? 'image' : 'video',
+        name: file.name,
+      });
     }
+    setPendingFiles(next);
+  };
+
+  const handleRemovePendingFile = (idx) => {
+    setPendingFiles((prev) => {
+      const target = prev[idx];
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((_, i) => i !== idx);
+    });
   };
 
   const handleSendReply = async (e) => {
     e.preventDefault();
-    if ((!replyText.trim() && !pendingImage) || !activeCode || sending) return;
+    if ((!replyText.trim() && pendingFiles.length === 0) || !activeCode || sending) return;
     setSending(true);
+    setUploadError('');
     try {
-      await sendMessage(activeCode, 'student', replyText || 'Gửi ảnh bằng chứng', pendingImage);
+      let uploadedAttachments = [];
+      if (pendingFiles.length > 0) {
+        setUploadingMedia(true);
+        uploadedAttachments = await Promise.all(
+          pendingFiles.map((item) => uploadMediaEvidence(item.file))
+        );
+        pendingFiles.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+      }
+      await sendMessage(
+        activeCode,
+        'student',
+        replyText || (uploadedAttachments.length > 0 ? 'Gửi minh chứng đính kèm' : ''),
+        uploadedAttachments
+      );
       setReplyText('');
-      setPendingImage('');
+      setPendingFiles([]);
+    } catch (err) {
+      setUploadError(err?.message || 'Không thể tải tệp lên. Em thử lại nhé.');
     } finally {
+      setUploadingMedia(false);
       setSending(false);
     }
   };
@@ -218,11 +282,17 @@ export default function StudentInboxView({ prefillCredentials, onClearPrefill })
 
             <button
               type="submit"
-              disabled={verifying}
-              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-sage-600 px-5 py-3 text-base font-bold text-white shadow-sm transition hover:bg-sage-700 disabled:opacity-60 dark:bg-sage-500 dark:text-slate-950 dark:hover:bg-sage-400"
+              disabled={verifying || lockedSeconds > 0}
+              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-sage-600 px-5 py-3 text-base font-bold text-white shadow-sm transition hover:bg-sage-700 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-sage-500 dark:text-slate-950 dark:hover:bg-sage-400"
             >
               <LockOpen className="h-4 w-4" aria-hidden="true" />
-              {verifying ? 'Đang mở hộp thư...' : 'Mở Hộp thư ẩn danh'}
+              {lockedSeconds > 0
+                ? `Tạm khóa (${String(Math.floor(lockedSeconds / 60)).padStart(2, '0')}:${String(
+                    lockedSeconds % 60
+                  ).padStart(2, '0')})`
+                : verifying
+                  ? 'Đang mở hộp thư...'
+                  : 'Mở Hộp thư ẩn danh'}
             </button>
           </form>
 
@@ -467,11 +537,39 @@ export default function StudentInboxView({ prefillCredentials, onClearPrefill })
                     }`}
                   >
                     {msg.text && <p className="whitespace-pre-wrap break-words">{msg.text}</p>}
-                    {msg.imageUrl && (
-                      <a
-                        href={msg.imageUrl}
-                        target="_blank"
-                        rel="noreferrer"
+                    {msg.attachments?.length > 0 && (
+                      <div className="mt-2 space-y-2">
+                        {msg.attachments.map((att, idx) =>
+                          att.type === 'video' ? (
+                            <video
+                              key={idx}
+                              src={getOptimizedCloudinaryUrl(att.url)}
+                              controls
+                              playsInline
+                              preload="metadata"
+                              className="max-h-[60dvh] max-w-full rounded-lg object-contain"
+                            />
+                          ) : (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => setLightboxImage(att)}
+                              className="block overflow-hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-400"
+                            >
+                              <img
+                                src={getOptimizedCloudinaryUrl(att.url)}
+                                alt={att.name || 'Ảnh đính kèm'}
+                                className="max-h-48 rounded-xl object-cover transition hover:opacity-90"
+                              />
+                            </button>
+                          )
+                        )}
+                      </div>
+                    )}
+                    {msg.imageUrl && !msg.attachments?.length && (
+                      <button
+                        type="button"
+                        onClick={() => setLightboxImage({ url: msg.imageUrl, name: 'Ảnh đính kèm' })}
                         className="mt-2 block overflow-hidden rounded-xl"
                       >
                         <img
@@ -479,7 +577,7 @@ export default function StudentInboxView({ prefillCredentials, onClearPrefill })
                           alt="Ảnh đính kèm trong tin nhắn"
                           className="max-h-48 rounded-xl object-cover"
                         />
-                      </a>
+                      </button>
                     )}
                   </div>
                 </div>
@@ -489,24 +587,51 @@ export default function StudentInboxView({ prefillCredentials, onClearPrefill })
           <div ref={messagesEndRef} />
         </div>
 
-        {pendingImage && (
-          <div className="flex shrink-0 items-center gap-2 border-t border-sage-200 bg-sage-50 px-3 py-2 dark:border-sage-800 dark:bg-[#101916]">
-            <img
-              src={pendingImage}
-              alt="Ảnh sắp gửi"
-              className="h-12 w-12 rounded-lg object-cover ring-1 ring-sage-300"
-            />
-            <span className="flex-1 text-xs font-medium text-sage-800 dark:text-sage-200">
-              Ảnh bằng chứng đã xóa EXIF, sẵn sàng gửi
+        {uploadError && (
+          <div className="shrink-0 border-t border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200">
+            {uploadError}
+          </div>
+        )}
+
+        {pendingFiles.length > 0 && (
+          <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-sage-200 bg-sage-50 px-3 py-2 dark:border-sage-800 dark:bg-[#101916]">
+            {pendingFiles.map((item, idx) => (
+              <div
+                key={idx}
+                className="relative flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-sage-300 bg-slate-900 dark:border-sage-700"
+              >
+                {item.type === 'video' ? (
+                  <>
+                    <video
+                      src={item.previewUrl}
+                      preload="metadata"
+                      className="h-full w-full object-cover opacity-80"
+                    />
+                    <Play
+                      className="pointer-events-none absolute h-5 w-5 text-white drop-shadow"
+                      aria-hidden="true"
+                    />
+                  </>
+                ) : (
+                  <img
+                    src={item.previewUrl}
+                    alt={item.name}
+                    className="h-full w-full object-cover"
+                  />
+                )}
+                <button
+                  type="button"
+                  aria-label={`Gỡ ${item.name}`}
+                  onClick={() => handleRemovePendingFile(idx)}
+                  className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-slate-950/80 text-white hover:bg-red-600"
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+            <span className="text-xs font-medium text-sage-800 dark:text-sage-200">
+              {pendingFiles.length}/3 tệp sẵn sàng gửi
             </span>
-            <button
-              type="button"
-              aria-label="Hủy ảnh"
-              onClick={() => setPendingImage('')}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200 dark:hover:bg-sage-900"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
           </div>
         )}
 
@@ -515,15 +640,16 @@ export default function StudentInboxView({ prefillCredentials, onClearPrefill })
           className="flex shrink-0 items-center gap-2 border-t border-sage-200 bg-sage-50/70 p-3 dark:border-sage-800 dark:bg-[#101916]"
         >
           <label
-            title="Đính kèm ảnh bằng chứng (tự xóa EXIF)"
+            title="Đính kèm Ảnh (<=5MB) hoặc Video (<=25MB)"
             className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-xl border border-sage-300 bg-white text-sage-700 transition hover:bg-sage-100 dark:border-sage-700 dark:bg-[#141f1b] dark:text-sage-200 dark:hover:bg-sage-900"
           >
             <ImagePlus className="h-5 w-5" aria-hidden="true" />
             <input
               type="file"
-              accept="image/jpeg,image/png,image/webp"
-              disabled={uploadingImage}
-              onChange={handlePickChatImage}
+              accept="image/*,video/*"
+              multiple
+              disabled={uploadingMedia || pendingFiles.length >= 3}
+              onChange={handlePickChatMedia}
               className="sr-only"
             />
           </label>
@@ -535,12 +661,12 @@ export default function StudentInboxView({ prefillCredentials, onClearPrefill })
             type="text"
             value={replyText}
             onChange={(e) => setReplyText(e.target.value)}
-            placeholder={uploadingImage ? 'Đang xử lý ảnh...' : 'Nhắn tin với Tổ tư vấn...'}
+            placeholder={uploadingMedia ? 'Đang tải tệp lên...' : 'Nhắn tin với Tổ tư vấn...'}
             className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-sage-300 bg-white px-3.5 py-2 text-base text-slate-900 placeholder:text-slate-400 focus:border-sage-600 focus:outline-none focus:ring-2 focus:ring-sage-500/30 dark:border-sage-700 dark:bg-[#0f1714] dark:text-slate-100 dark:placeholder:text-slate-500"
           />
           <button
             type="submit"
-            disabled={sending || uploadingImage || (!replyText.trim() && !pendingImage)}
+            disabled={sending || uploadingMedia || (!replyText.trim() && pendingFiles.length === 0)}
             aria-label="Gửi tin nhắn"
             className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-sage-600 px-4 text-sm font-bold text-white transition hover:bg-sage-700 disabled:opacity-50 dark:bg-sage-500 dark:text-slate-950 dark:hover:bg-sage-400"
           >
@@ -554,6 +680,23 @@ export default function StudentInboxView({ prefillCredentials, onClearPrefill })
         <ShieldCheck className="h-4 w-4 shrink-0 text-sage-600 dark:text-sage-400" aria-hidden="true" />
         <span>Cuộc trò chuyện được gắn riêng với Mã hồ sơ {caseData.id}.</span>
       </div>
+
+      <ModalDialog
+        open={Boolean(lightboxImage)}
+        onClose={() => setLightboxImage(null)}
+        title={lightboxImage?.name || 'Ảnh minh chứng'}
+        maxWidthClass="max-w-3xl"
+      >
+        {lightboxImage && (
+          <div className="flex justify-center">
+            <img
+              src={getOptimizedCloudinaryUrl(lightboxImage.url)}
+              alt={lightboxImage.name || 'Ảnh phóng to'}
+              className="max-h-[75dvh] max-w-full rounded-xl object-contain"
+            />
+          </div>
+        )}
+      </ModalDialog>
     </div>
   );
 }

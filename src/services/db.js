@@ -12,6 +12,7 @@ import { getFirestoreDb, isFirebaseConfigured } from './firebaseConfig';
 import { RISK_META, generateSecretCode } from '../utils/riskAnalyzer';
 import {
   checkPinRateLimit,
+  generateSalt,
   hashCasePin,
   recordPinFailure,
   resetPinFailure,
@@ -447,13 +448,15 @@ export function subscribeCaseByCode(rawCode, onUpdate) {
 export async function createCase(caseRecord) {
   const nowIso = new Date().toISOString();
   const code = caseRecord.id.toUpperCase();
-  const pinHash = await hashCasePin(code, caseRecord.pin);
+  const salt = generateSalt(16);
+  const pinHash = await hashCasePin(code, caseRecord.pin, salt);
 
   const { pin: _omittedPlainPin, ...rest } = caseRecord;
 
   const payload = {
     ...rest,
     id: code,
+    salt,
     pinHash,
     status: caseRecord.status || 'new',
     counselorNotes: caseRecord.counselorNotes || '',
@@ -497,7 +500,8 @@ export async function verifyCaseAccess(rawCode, rawPin) {
   if (limit.blocked) {
     return {
       ok: false,
-      error: `Em đã thử sai quá 5 lần. Vui lòng đợi ${limit.remainingSeconds} giây rồi thử lại nhé.`,
+      remainingSeconds: limit.remainingSeconds,
+      error: `Em đã thử sai quá 5 lần. Vui lòng đợi ${Math.ceil(limit.remainingSeconds / 60)} phút rồi thử lại nhé.`,
     };
   }
 
@@ -543,16 +547,25 @@ export async function verifyCaseAccess(rawCode, rawPin) {
   return { ok: true, caseData: found };
 }
 
-export async function sendMessage(rawCode, sender, text, imageUrl = '') {
+export async function sendMessage(rawCode, sender, text, attachments = []) {
   const code = rawCode.trim().toUpperCase();
-  const cleanText = text.trim();
-  if (!code || (!cleanText && !imageUrl)) return null;
+  const cleanText = String(text || '').trim();
+  const cleanAttachments = Array.isArray(attachments)
+    ? attachments
+        .filter((a) => a && a.url)
+        .map((a) => ({
+          url: a.url,
+          type: a.type === 'video' ? 'video' : 'image',
+          name: a.name || 'minh-chung',
+        }))
+    : [];
+  if (!code || (!cleanText && cleanAttachments.length === 0)) return null;
 
   const message = {
     id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     sender, // 'student' | 'counselor'
     text: cleanText,
-    ...(imageUrl ? { imageUrl } : {}),
+    ...(cleanAttachments.length > 0 ? { attachments: cleanAttachments } : {}),
     createdAt: new Date().toISOString(),
   };
 

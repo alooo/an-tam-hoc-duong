@@ -7,7 +7,20 @@
 
 const ATTEMPT_STATE = new Map();
 const MAX_ATTEMPTS = 5;
-const LOCK_DURATION_MS = 30 * 1000;
+const LOCK_DURATION_MS = 5 * 60 * 1000;
+
+export function generateSalt(length = 16) {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  const bytes = new Uint8Array(length);
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    window.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < length; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  return Array.from(bytes, (b) => chars[b % chars.length]).join('');
+}
 
 function fallbackSaltedHash(input) {
   let h1 = 0xdeadbeef;
@@ -24,8 +37,11 @@ function fallbackSaltedHash(input) {
     .padStart(8, '0')}`;
 }
 
-export async function hashCasePin(caseId, pin) {
-  const salted = `AT-SALT::${String(caseId).trim().toUpperCase()}::${String(pin).trim()}`;
+export async function hashCasePin(caseIdOrSalt, pin, explicitSalt = '') {
+  const cleanPin = String(pin).trim();
+  const salted = explicitSalt
+    ? `${cleanPin}${explicitSalt}`
+    : `AT-SALT::${String(caseIdOrSalt).trim().toUpperCase()}::${cleanPin}`;
   try {
     if (window.crypto?.subtle) {
       const encoded = new TextEncoder().encode(salted);
@@ -46,12 +62,18 @@ export async function verifyPinMatch(caseRecord, rawPin) {
   if (!caseRecord || !cleanPin) return false;
 
   if (caseRecord.pinHash) {
+    if (caseRecord.salt) {
+      const saltedHash = await hashCasePin(caseRecord.id, cleanPin, caseRecord.salt);
+      if (saltedHash === caseRecord.pinHash) return true;
+    }
     if (String(caseRecord.pinHash).startsWith('sha256_')) {
       const hashed = await hashCasePin(caseRecord.id, cleanPin);
       if (hashed === caseRecord.pinHash) return true;
     }
     const liteHash = fallbackSaltedHash(
-      `AT-SALT::${String(caseRecord.id).trim().toUpperCase()}::${cleanPin}`
+      caseRecord.salt
+        ? `${cleanPin}${caseRecord.salt}`
+        : `AT-SALT::${String(caseRecord.id).trim().toUpperCase()}::${cleanPin}`
     );
     if (liteHash === caseRecord.pinHash) return true;
   }

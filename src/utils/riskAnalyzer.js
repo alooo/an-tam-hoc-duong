@@ -216,6 +216,15 @@ export function analyzeLayer1Context(rawText = '', category = '') {
 /**
  * LỚP 2: Sàng lọc đa tiêu chí (Thang đo DASS-21/SDQ + Hybrid AI Serverless / Heuristic dự phòng)
  */
+export function sanitizeForAI(rawText = '') {
+  return String(rawText)
+    // Che mờ địa chỉ email
+    .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '[Đã ẩn]')
+    // Che mờ số điện thoại (VN & quốc tế, có thể có dấu chấm/gạch ngang/khoảng trắng)
+    .replace(/(?:\+?84|0)(?:[\s.-]*\d){8,10}\b/g, '[Đã ẩn]')
+    .replace(/\b\d{3,4}[\s.-]?\d{3,4}[\s.-]?\d{3,4}\b/g, '[Đã ẩn]');
+}
+
 export async function evaluateLayer2Risk({
   text,
   category,
@@ -247,7 +256,7 @@ export async function evaluateLayer2Risk({
           ...(aiApiKey ? { Authorization: `Bearer ${aiApiKey}` } : {}),
         },
         body: JSON.stringify({
-          text,
+          text: sanitizeForAI(text),
           category,
           layer1Log,
           questionnaireScore: totalScore,

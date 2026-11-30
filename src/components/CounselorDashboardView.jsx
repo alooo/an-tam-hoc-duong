@@ -118,10 +118,11 @@ export default function CounselorDashboardView({
   const [replyText, setReplyText] = useState('');
   const [sending, setSending] = useState(false);
 
-  // Ghi chú nội bộ & Kho minh chứng che mờ bảo vệ
+  // Ghi chú nội bộ & Kho minh chứng che mờ bảo vệ + Lightbox
   const [notesDraft, setNotesDraft] = useState('');
   const [notesSavedBanner, setNotesSavedBanner] = useState(false);
   const [revealEvidence, setRevealEvidence] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState(null);
 
   // Cảnh báo thời gian thực khi có ca Mức Đỏ mới
   const [soundEnabled, setSoundEnabled] = useState(false);
@@ -963,30 +964,70 @@ export default function CounselorDashboardView({
                       )}
                     </button>
                   </div>
-                  <div className="mt-2.5 flex flex-wrap gap-2.5">
-                    {selectedCase.evidenceImages.map((url, idx) => (
-                      <div
-                        key={idx}
-                        className="relative overflow-hidden rounded-xl border border-sage-300 dark:border-sage-700"
-                      >
-                        <img
-                          src={url}
-                          alt={`Bằng chứng ${idx + 1}`}
-                          className={`h-24 w-24 object-cover transition duration-300 ${
-                            revealEvidence ? 'blur-0' : 'scale-105 blur-md'
-                          }`}
-                        />
-                        {!revealEvidence && (
-                          <button
-                            type="button"
-                            onClick={() => setRevealEvidence(true)}
-                            className="absolute inset-0 flex items-center justify-center bg-slate-950/45 text-[11px] font-bold text-white"
-                          >
-                            Chạm để xem
-                          </button>
-                        )}
-                      </div>
-                    ))}
+                  <div className="mt-2.5 flex flex-wrap gap-3">
+                    {selectedCase.evidenceImages.map((rawItem, idx) => {
+                      const item =
+                        typeof rawItem === 'string'
+                          ? { url: rawItem, type: 'image', name: `minh-chung-${idx + 1}.jpg` }
+                          : rawItem;
+                      const isVideo = item.type === 'video';
+                      return (
+                        <div
+                          key={idx}
+                          className="flex flex-col gap-1.5 rounded-xl border border-sage-300 bg-sage-50/60 p-2 dark:border-sage-700 dark:bg-[#141f1b]"
+                        >
+                          <div className="relative overflow-hidden rounded-lg">
+                            {isVideo ? (
+                              <video
+                                src={getOptimizedCloudinaryUrl(item.url)}
+                                controls={revealEvidence}
+                                playsInline
+                                preload="metadata"
+                                className={`max-h-[60dvh] max-w-full rounded-lg object-contain transition duration-300 ${
+                                  revealEvidence ? 'blur-0' : 'h-24 w-32 scale-105 blur-md'
+                                }`}
+                              />
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={!revealEvidence}
+                                onClick={() => setLightboxImage(item)}
+                                className="block focus-visible:outline-none"
+                              >
+                                <img
+                                  src={getOptimizedCloudinaryUrl(item.url)}
+                                  alt={item.name || `Bằng chứng ${idx + 1}`}
+                                  className={`h-24 w-24 rounded-lg object-cover transition duration-300 ${
+                                    revealEvidence ? 'cursor-zoom-in blur-0' : 'scale-105 blur-md'
+                                  }`}
+                                />
+                              </button>
+                            )}
+                            {!revealEvidence && (
+                              <button
+                                type="button"
+                                onClick={() => setRevealEvidence(true)}
+                                className="absolute inset-0 flex items-center justify-center bg-slate-950/45 text-[11px] font-bold text-white"
+                              >
+                                Chạm để xem
+                              </button>
+                            )}
+                          </div>
+                          {revealEvidence && (
+                            <a
+                              href={item.url}
+                              download={item.name || `minh-chung-${idx + 1}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex min-h-[32px] items-center justify-center gap-1 rounded-lg border border-sage-300 bg-white px-2 text-[11px] font-bold text-sage-800 hover:bg-sage-100 dark:border-sage-700 dark:bg-[#101916] dark:text-sage-200"
+                            >
+                              <Download className="h-3 w-3" aria-hidden="true" />
+                              Tải xuống
+                            </a>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -1160,16 +1201,49 @@ export default function CounselorDashboardView({
                           }`}
                         >
                           {msg.text && <p className="whitespace-pre-wrap break-words">{msg.text}</p>}
-                          {msg.imageUrl && (
-                            <div className="mt-2 overflow-hidden rounded-xl">
+                          {msg.attachments?.length > 0 && (
+                            <div className="mt-2 space-y-2">
+                              {msg.attachments.map((att, idx) =>
+                                att.type === 'video' ? (
+                                  <video
+                                    key={idx}
+                                    src={att.url}
+                                    controls
+                                    playsInline
+                                    preload="metadata"
+                                    className="max-h-[60dvh] max-w-full rounded-lg object-contain"
+                                  />
+                                ) : (
+                                  <button
+                                    key={idx}
+                                    type="button"
+                                    onClick={() => setLightboxImage(att)}
+                                    className="block overflow-hidden rounded-xl"
+                                  >
+                                    <img
+                                      src={att.url}
+                                      alt={att.name || 'Ảnh minh chứng'}
+                                      className="max-h-44 rounded-xl object-cover transition hover:opacity-90"
+                                    />
+                                  </button>
+                                )
+                              )}
+                            </div>
+                          )}
+                          {msg.imageUrl && !msg.attachments?.length && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setLightboxImage({ url: msg.imageUrl, name: 'Ảnh minh chứng' })
+                              }
+                              className="mt-2 block overflow-hidden rounded-xl"
+                            >
                               <img
                                 src={msg.imageUrl}
                                 alt="Ảnh bằng chứng"
-                                className={`max-h-44 rounded-xl object-cover transition ${
-                                  revealEvidence ? 'blur-0' : 'blur-md'
-                                }`}
+                                className="max-h-44 rounded-xl object-cover"
                               />
-                            </div>
+                            </button>
                           )}
                         </div>
                       </div>
@@ -1203,6 +1277,33 @@ export default function CounselorDashboardView({
                 </button>
               </form>
             </div>
+          </div>
+        )}
+      </ModalDialog>
+
+      <ModalDialog
+        open={Boolean(lightboxImage)}
+        onClose={() => setLightboxImage(null)}
+        title={lightboxImage?.name || 'Ảnh minh chứng'}
+        maxWidthClass="max-w-3xl"
+      >
+        {lightboxImage && (
+          <div className="flex flex-col items-center gap-3">
+            <img
+              src={getOptimizedCloudinaryUrl(lightboxImage.url)}
+              alt={lightboxImage.name || 'Ảnh phóng to'}
+              className="max-h-[75dvh] max-w-full rounded-xl object-contain"
+            />
+            <a
+              href={lightboxImage.url}
+              download={lightboxImage.name || 'minh-chung'}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-sage-600 px-4 py-2 text-xs font-bold text-white hover:bg-sage-700"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Tải ảnh gốc về máy
+            </a>
           </div>
         )}
       </ModalDialog>

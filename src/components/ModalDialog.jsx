@@ -12,7 +12,7 @@ export default function ModalDialog({
   onClose,
   title,
   subtitle,
-  maxWidthClass = 'w-full max-w-2xl',
+  maxWidthClass = 'max-w-2xl',
   children,
 }) {
   const dialogRef = useRef(null);

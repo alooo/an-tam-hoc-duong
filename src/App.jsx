@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   Cloud,
   CloudOff,
-  FileCheck2,
   HeartHandshake,
   HelpCircle,
+  Home,
   KeyRound,
   LayoutDashboard,
   MessageSquareHeart,
@@ -13,6 +14,7 @@ import {
   QrCode,
   Shield,
   Sun,
+  Wind,
 } from 'lucide-react';
 import { COUNSELOR_PIN, SCHOOL_CONFIG } from './services/firebaseConfig';
 import { getStorageMode, subscribeCases } from './services/db';
@@ -21,10 +23,12 @@ import {
   recordPinFailure,
   resetPinFailure,
 } from './utils/security';
+import HomeHubView from './components/HomeHubView';
 import StudentSubmitView from './components/StudentSubmitView';
-import StudentInboxView from './components/StudentInboxView';
-import CounselorDashboardView from './components/CounselorDashboardView';
-import TransparencyView from './components/TransparencyView';
+const StudentInboxView = lazy(() => import('./components/StudentInboxView'));
+const SkillsLibraryView = lazy(() => import('./components/SkillsLibraryView'));
+const CounselorDashboardView = lazy(() => import('./components/CounselorDashboardView'));
+const TransparencyView = lazy(() => import('./components/TransparencyView'));
 import FirebaseGuideModal from './components/FirebaseGuideModal';
 import QrDemoModal from './components/QrDemoModal';
 import ModalDialog from './components/ModalDialog';
@@ -59,7 +63,8 @@ function applyScheme(storedValue) {
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('submit'); // 'submit' | 'inbox' | 'counselor' | 'transparency'
+  // 'home' | 'submit' | 'inbox' | 'skills' | 'counselor' | 'transparency'
+  const [activeTab, setActiveTab] = useState('home');
   const [isDark, setIsDark] = useState(() => getEffectiveDark());
 
   // Dữ liệu hồ sơ realtime (CHỈ subscribe khi Tổ tư vấn đã mở khóa PIN)
@@ -132,9 +137,14 @@ export default function App() {
     [cases, counselorUnlocked]
   );
 
+  const navigateTo = useCallback((tabId) => {
+    setActiveTab(tabId);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
   const handleRequestCounselor = () => {
     if (counselorUnlocked) {
-      setActiveTab('counselor');
+      navigateTo('counselor');
     } else {
       setPinAttempt('');
       setPinError('');
@@ -158,7 +168,7 @@ export default function App() {
       setShowPinModal(false);
       setPinAttempt('');
       setPinError('');
-      setActiveTab('counselor');
+      navigateTo('counselor');
     } else {
       const failure = recordPinFailure('counselor');
       if (failure.locked) {
@@ -173,21 +183,24 @@ export default function App() {
     }
   };
 
-  const handleOpenInboxWithCase = useCallback((code, pin) => {
-    setInboxPrefill({ code, pin });
-    setActiveTab('inbox');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  const handleOpenInboxWithCase = useCallback(
+    (code, pin) => {
+      setInboxPrefill({ code, pin });
+      navigateTo('inbox');
+    },
+    [navigateTo]
+  );
 
   const handleClearPrefill = useCallback(() => {
     setInboxPrefill(null);
   }, []);
 
   const navItems = [
+    { id: 'home', label: 'Trang chủ', shortLabel: 'Trang chủ', icon: Home },
     { id: 'submit', label: 'Gửi tâm sự', shortLabel: 'Tâm sự', icon: PenLine },
-    { id: 'inbox', label: 'Hộp thư của tôi', shortLabel: 'Hộp thư', icon: MessageSquareHeart },
-    { id: 'counselor', label: 'Tổ tư vấn', shortLabel: 'Tổ tư vấn', icon: LayoutDashboard },
-    { id: 'transparency', label: 'Minh bạch AI', shortLabel: 'Minh bạch', icon: FileCheck2 },
+    { id: 'inbox', label: 'Hộp thư 2 chiều', shortLabel: 'Hộp thư', icon: MessageSquareHeart },
+    { id: 'skills', label: 'Kỹ năng & Thở', shortLabel: 'Kỹ năng', icon: Wind },
+    { id: 'counselor', label: 'Tổ tư vấn', shortLabel: 'Tư vấn', icon: LayoutDashboard },
   ];
 
   const handleNavClick = (tabId) => {
@@ -195,8 +208,7 @@ export default function App() {
       handleRequestCounselor();
       return;
     }
-    setActiveTab(tabId);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateTo(tabId);
   };
 
   return (
@@ -207,7 +219,7 @@ export default function App() {
           {/* Logo & Brand */}
           <button
             type="button"
-            onClick={() => setActiveTab('submit')}
+            onClick={() => navigateTo('home')}
             className="flex min-h-[44px] min-w-0 items-center gap-2.5 rounded-xl pr-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-500"
           >
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sage-600 to-emerald-600 text-white shadow-sm dark:from-sage-500 dark:to-emerald-500 dark:text-slate-950">
@@ -234,7 +246,7 @@ export default function App() {
                   type="button"
                   onClick={() => handleNavClick(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-500 lg:px-3.5 lg:text-sm ${
+                  className={`relative inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-500 lg:px-3.5 lg:text-sm ${
                     isActive
                       ? 'bg-sage-600 text-white shadow-sm dark:bg-sage-500 dark:text-slate-950'
                       : 'text-slate-700 hover:bg-sage-100/80 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-sage-900/60 dark:hover:text-white'
@@ -253,7 +265,7 @@ export default function App() {
             })}
           </nav>
 
-          {/* Right Controls: QR Demo (compact) + Dark Mode + Role Switch */}
+          {/* Right Controls: QR Demo + Dark Mode + Role Switch */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
@@ -283,12 +295,12 @@ export default function App() {
             <button
               type="button"
               onClick={() =>
-                activeTab === 'counselor' ? setActiveTab('submit') : handleRequestCounselor()
+                activeTab === 'counselor' ? navigateTo('home') : handleRequestCounselor()
               }
               className="hidden min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-xl border border-sage-300 bg-white px-3.5 py-2 text-xs font-bold text-sage-800 transition hover:bg-sage-100 xl:inline-flex dark:border-sage-700 dark:bg-[#141f1b] dark:text-sage-200 dark:hover:bg-sage-900"
             >
               <Shield className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{activeTab === 'counselor' ? 'Về Học sinh' : 'Vai Tổ tư vấn'}</span>
+              <span>{activeTab === 'counselor' ? 'Về Trang chủ' : 'Vai Tổ tư vấn'}</span>
             </button>
           </div>
         </div>
@@ -337,39 +349,66 @@ export default function App() {
         </div>
       </div>
 
-      {/* ==================== MAIN CONTENT ==================== */}
+      {/* ==================== MAIN CONTENT (SINGLE-FOCUS VIEWS) ==================== */}
       <main className="mx-auto max-w-6xl px-3 py-4 pb-28 sm:px-5 sm:py-6 md:pb-14">
+        {activeTab !== 'home' && (
+          <div className="mb-4">
+            <button
+              type="button"
+              onClick={() => navigateTo('home')}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-sage-200 bg-white px-4 py-2 text-sm font-bold text-sage-800 shadow-sm transition hover:bg-sage-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-500 dark:border-sage-800 dark:bg-[#131f1a] dark:text-sage-200 dark:hover:bg-sage-900"
+            >
+              <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Quay lại Trang chủ</span>
+            </button>
+          </div>
+        )}
+
+        {activeTab === 'home' && (
+          <HomeHubView onNavigate={navigateTo} onOpenCounselor={handleRequestCounselor} />
+        )}
+
         {activeTab === 'submit' && (
-          <StudentSubmitView
-            onOpenInboxWithCase={handleOpenInboxWithCase}
-            onGoToInbox={() => {
-              setActiveTab('inbox');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          />
+          <StudentSubmitView onOpenInboxWithCase={handleOpenInboxWithCase} />
         )}
 
-        {activeTab === 'inbox' && (
-          <StudentInboxView
-            prefillCredentials={inboxPrefill}
-            onClearPrefill={handleClearPrefill}
-          />
-        )}
+        <Suspense
+          fallback={
+            <div className="flex min-h-[40dvh] flex-col items-center justify-center gap-3 py-12 text-center">
+              <div
+                className="h-8 w-8 animate-spin rounded-full border-2 border-sage-200 border-t-sage-600 dark:border-sage-800 dark:border-t-sage-400"
+                aria-hidden="true"
+              />
+              <p className="text-sm font-semibold text-sage-800 dark:text-sage-200">
+                Đang tải phân hệ...
+              </p>
+            </div>
+          }
+        >
+          {activeTab === 'inbox' && (
+            <StudentInboxView
+              prefillCredentials={inboxPrefill}
+              onClearPrefill={handleClearPrefill}
+            />
+          )}
 
-        {activeTab === 'counselor' && counselorUnlocked && (
-          <CounselorDashboardView
-            cases={cases}
-            storageMode={storageMode}
-            isDark={isDark}
-            onOpenQrModal={() => setShowQrModal(true)}
-            onLockDashboard={() => {
-              setCounselorUnlocked(false);
-              setActiveTab('submit');
-            }}
-          />
-        )}
+          {activeTab === 'skills' && <SkillsLibraryView />}
 
-        {activeTab === 'transparency' && <TransparencyView />}
+          {activeTab === 'counselor' && counselorUnlocked && (
+            <CounselorDashboardView
+              cases={cases}
+              storageMode={storageMode}
+              isDark={isDark}
+              onOpenQrModal={() => setShowQrModal(true)}
+              onLockDashboard={() => {
+                setCounselorUnlocked(false);
+                navigateTo('home');
+              }}
+            />
+          )}
+
+          {activeTab === 'transparency' && <TransparencyView />}
+        </Suspense>
       </main>
 
       {/* ==================== MOBILE BOTTOM NAVIGATION BAR (< 768px) ==================== */}
@@ -377,7 +416,7 @@ export default function App() {
         aria-label="Điều hướng di động"
         className="safe-bottom-bar fixed inset-x-0 bottom-0 z-30 border-t border-sage-200 bg-white/95 pt-1.5 backdrop-blur-md md:hidden dark:border-sage-800 dark:bg-[#111c17]/95"
       >
-        <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
+        <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -387,7 +426,7 @@ export default function App() {
                 type="button"
                 onClick={() => handleNavClick(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-semibold transition ${
+                className={`relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-semibold transition sm:text-[11px] ${
                   isActive
                     ? 'bg-sage-600 text-white shadow-sm dark:bg-sage-500 dark:text-slate-950'
                     : 'text-slate-600 hover:bg-sage-50 dark:text-slate-300 dark:hover:bg-sage-900/40'
@@ -417,7 +456,7 @@ export default function App() {
         }}
         title="Xác thực Tổ Tư vấn Tâm lý"
         subtitle="Nhập mã PIN quản trị để truy cập bảng điều khiển và phản hồi học sinh"
-        maxWidthClass="w-full max-w-md"
+        maxWidthClass="max-w-md"
       >
         <form onSubmit={handleVerifyCounselorPin} className="space-y-4">
           <div className="rounded-xl bg-sage-50 p-3.5 text-xs leading-relaxed text-slate-700 dark:bg-[#101916] dark:text-slate-300">

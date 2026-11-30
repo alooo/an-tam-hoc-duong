@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Copy,
+  Download,
   HeartHandshake,
   ImagePlus,
   KeyRound,
@@ -37,7 +38,7 @@ import {
   createCase,
   submitIdentityDisclosure,
 } from '../services/db';
-import { uploadEvidenceImage } from '../services/cloudinary';
+import { uploadMediaEvidence } from '../services/storage';
 import { SCHOOL_CONFIG } from '../services/firebaseConfig';
 import BreathingExercise from './BreathingExercise';
 
@@ -58,6 +59,7 @@ export default function StudentSubmitView({ onOpenInboxWithCase, onGoToInbox }) 
   // Cloudinary anonymous evidence images (EXIF stripped)
   const [evidenceImages, setEvidenceImages] = useState([]); // [{ url, source }]
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [imageError, setImageError] = useState('');
 
   // Layer 1 & 2 state
@@ -88,19 +90,23 @@ export default function StudentSubmitView({ onOpenInboxWithCase, onGoToInbox }) 
     e.target.value = '';
     if (!file) return;
     if (evidenceImages.length >= 3) {
-      setImageError('Tối đa 3 ảnh bằng chứng cho mỗi lần gửi.');
+      setImageError('Tối đa 3 tệp ảnh/video minh chứng cho mỗi lần gửi.');
       return;
     }
 
     setUploadingImage(true);
+    setUploadProgress(0);
     setImageError('');
     try {
-      const uploaded = await uploadEvidenceImage(file);
+      const uploaded = await uploadMediaEvidence(file, {
+        onProgress: (pct) => setUploadProgress(pct),
+      });
       setEvidenceImages((prev) => [...prev, uploaded]);
     } catch (err) {
-      setImageError(err?.message || 'Không thể tải ảnh lên. Em thử chọn ảnh khác nhé.');
+      setImageError(err?.message || 'Không thể tải tệp lên. Em thử chọn tệp khác nhé.');
     } finally {
       setUploadingImage(false);
+      setUploadProgress(0);
     }
   };
 
@@ -123,7 +129,11 @@ export default function StudentSubmitView({ onOpenInboxWithCase, onGoToInbox }) 
         pin: pin.trim(),
         category,
         content: content.trim(),
-        evidenceImages: evidenceImages.map((img) => img.url),
+        evidenceImages: evidenceImages.map((item) => ({
+          url: item.url,
+          type: item.type || 'image',
+          name: item.name || 'minh-chung',
+        })),
         riskLevel,
         layer1Log: l1,
         layer2Assessment,
@@ -202,6 +212,48 @@ export default function StudentSubmitView({ onOpenInboxWithCase, onGoToInbox }) 
     } catch {
       setCopied(false);
     }
+  };
+
+  const handleDownloadCodeCard = () => {
+    if (!createdCase?.id) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 360;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // Nền thẻ xanh dịu
+    ctx.fillStyle = '#f4f8f5';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Viền thẻ
+    ctx.strokeStyle = '#528d68';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(18, 18, canvas.width - 36, canvas.height - 36);
+
+    // Tiêu đề
+    ctx.fillStyle = '#243c2f';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('AN TÂM HỌC ĐƯỜNG — THẺ MÃ HỒ SƠ', canvas.width / 2, 78);
+
+    // Mã hồ sơ AT-XXXX
+    ctx.fillStyle = '#13221a';
+    ctx.font = 'bold 58px monospace';
+    ctx.fillText(createdCase.id, canvas.width / 2, 180);
+
+    // Lời nhắc giữ kín mã (tuyệt đối không in nội dung tâm sự hay PIN)
+    ctx.fillStyle = '#345b44';
+    ctx.font = '600 18px sans-serif';
+    ctx.fillText('Hãy giữ kín mã này để tra cứu Hộp thư 2 chiều.', canvas.width / 2, 255);
+    ctx.fillStyle = '#475569';
+    ctx.font = '15px sans-serif';
+    ctx.fillText('Không chia sẻ cho người lạ. Mã PIN được bảo mật riêng.', canvas.width / 2, 290);
+
+    const link = document.createElement('a');
+    link.download = `the-ma-${createdCase.id}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
   };
 
   const handleSaveDisclosure = async (e) => {
@@ -310,6 +362,14 @@ export default function StudentSubmitView({ onOpenInboxWithCase, onGoToInbox }) 
               </button>
               <button
                 type="button"
+                onClick={handleDownloadCodeCard}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-sage-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition hover:bg-sage-100 dark:border-sage-700 dark:bg-[#141f1b] dark:text-slate-100 dark:hover:bg-sage-900"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                Tải thẻ mã
+              </button>
+              <button
+                type="button"
                 onClick={() => onOpenInboxWithCase(createdCase.id, createdCase.displayPin)}
                 className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-sage-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-sage-700 dark:bg-sage-500 dark:text-slate-950 dark:hover:bg-sage-400"
               >
@@ -318,6 +378,10 @@ export default function StudentSubmitView({ onOpenInboxWithCase, onGoToInbox }) 
               </button>
             </div>
           </div>
+
+          <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs font-medium text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200">
+            Lưu ý: Không lưu mật khẩu tự động nếu em đang dùng máy tính chung ở trường hoặc quán net.
+          </p>
 
           <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 text-sm dark:border-sage-800/80 dark:bg-[#101916]">
             <p className="font-bold text-slate-900 dark:text-slate-100">
@@ -328,6 +392,9 @@ export default function StudentSubmitView({ onOpenInboxWithCase, onGoToInbox }) 
                 [{createdCase.layer1Log?.contextLabel}]
               </span>{' '}
               {createdCase.layer2Assessment?.levelReason}
+            </p>
+            <p className="mt-2 border-t border-slate-200 pt-2 text-xs text-slate-600 dark:border-sage-800 dark:text-slate-400">
+              Kết quả chỉ mang tính hỗ trợ sàng lọc ban đầu và kết nối Tổ tư vấn, không thay thế chẩn đoán y khoa.
             </p>
             {createdCase.layer1Log?.falsePositivePrevented && (
               <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
@@ -636,112 +703,25 @@ export default function StudentSubmitView({ onOpenInboxWithCase, onGoToInbox }) 
     );
   }
 
-  // ==================== BƯỚC 1: HERO 2 CỘT + FORM GỬI TÂM SỰ ====================
+  // ==================== BƯỚC 1: FORM GỬI TÂM SỰ GỌN GÀNG ====================
   return (
-    <div className="space-y-6">
-      {/* HERO SECTION 2 CỘT CÂN ĐỐI */}
-      <section className="rounded-3xl border border-sage-200 bg-gradient-to-br from-sage-100/80 via-white to-emerald-50/70 p-5 shadow-sm sm:p-8 dark:border-sage-800 dark:from-[#13221a] dark:via-[#111c17] dark:to-[#0f1915]">
-        <div className="grid items-center gap-6 lg:grid-cols-12 lg:gap-8">
-          {/* Cột trái: Thông điệp & 2 nút hành động chính */}
-          <div className="space-y-4 lg:col-span-7">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-sage-600 px-3 py-1 text-xs font-bold text-white dark:bg-sage-500 dark:text-slate-950">
-                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                Không lưu IP · {SCHOOL_CONFIG.name}
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-sage-300 bg-white/90 px-3 py-1 text-xs font-semibold text-sage-800 dark:border-sage-700 dark:bg-[#141f1b] dark:text-sage-200">
-                Sàng lọc 3 lớp thông minh
-              </span>
-            </div>
-
-            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl lg:text-4xl dark:text-slate-50">
-              Không gian an toàn để em sẻ chia mọi nỗi lòng tuổi học trò
-            </h1>
-
-            <p className="text-sm leading-relaxed text-slate-700 sm:text-base dark:text-slate-300">
-              Mọi tâm sự về áp lực học tập, bạn bè, gia đình hay bạo lực học đường đều được bảo vệ
-              riêng tư và kết nối 2 chiều với Tổ tư vấn tâm lý nhà trường qua Mã bí mật.
-            </p>
-
-            {/* 2 nút hành động chính */}
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <a
-                href="#confession-form"
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-sage-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-sage-700 sm:text-base dark:bg-sage-500 dark:text-slate-950 dark:hover:bg-sage-400"
-              >
-                <span>Gửi tâm sự / Tố giác</span>
-                <ArrowDown className="h-4 w-4" aria-hidden="true" />
-              </a>
-              <button
-                type="button"
-                onClick={onGoToInbox}
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-sage-300 bg-white px-5 py-3 text-sm font-bold text-sage-900 transition hover:bg-sage-100 sm:text-base dark:border-sage-700 dark:bg-[#141f1b] dark:text-sage-100 dark:hover:bg-sage-900"
-              >
-                <MessageSquareHeart className="h-4 w-4 text-sage-600 dark:text-sage-400" aria-hidden="true" />
-                <span>Hộp thư của tôi</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Cột phải: Thẻ tóm tắt quy trình 3 lớp & hỗ trợ */}
-          <div className="lg:col-span-5">
-            <div className="rounded-2xl border border-sage-200/90 bg-white/95 p-4 shadow-sm sm:p-5 dark:border-sage-800 dark:bg-[#141f1b]">
-              <div className="flex items-center justify-between border-b border-sage-100 pb-2.5 dark:border-sage-800">
-                <span className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-sage-800 dark:text-sage-300">
-                  <Layers className="h-4 w-4" aria-hidden="true" />
-                  Cơ chế bảo vệ 3 lớp
-                </span>
-                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
-                  2 Chế độ gửi
-                </span>
-              </div>
-
-              <div className="mt-3 space-y-2.5 text-xs">
-                <div className="flex items-start gap-2.5 rounded-xl bg-sage-50/80 p-2.5 dark:bg-[#101916]">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-emerald-600 font-bold text-white">
-                    1
-                  </span>
-                  <div>
-                    <p className="font-bold text-slate-900 dark:text-slate-100">
-                      Lọc ngữ cảnh tuổi teen
-                    </p>
-                    <p className="text-slate-600 dark:text-slate-300">
-                      Nhận diện tiếng lóng nói quá, tránh báo động giả.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-2.5 rounded-xl bg-sage-50/80 p-2.5 dark:bg-[#101916]">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-amber-500 font-bold text-slate-950">
-                    2
-                  </span>
-                  <div>
-                    <p className="font-bold text-slate-900 dark:text-slate-100">
-                      Sàng lọc DASS-21/SDQ + AI
-                    </p>
-                    <p className="text-slate-600 dark:text-slate-300">
-                      Phân loại chính xác Mức Xanh / Vàng / Đỏ.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-2.5 rounded-xl bg-sage-50/80 p-2.5 dark:bg-[#101916]">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-red-600 font-bold text-white">
-                    3
-                  </span>
-                  <div>
-                    <p className="font-bold text-slate-900 dark:text-slate-100">
-                      Hộp thư 2 chiều &amp; Tổng đài 111
-                    </p>
-                    <p className="text-slate-600 dark:text-slate-300">
-                      Cấp mã <code className="font-mono font-bold">AT-XXXX</code> kết nối Tổ tư
-                      vấn tức thì.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+    <div className="space-y-5">
+      {/* Tiêu đề trang con gọn gàng */}
+      <div className="rounded-3xl border border-sage-200 bg-white p-5 shadow-sm sm:p-6 dark:border-sage-800 dark:bg-[#131f1a]">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-sage-600 px-3 py-1 text-xs font-bold text-white dark:bg-sage-500 dark:text-slate-950">
+            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+            Không lưu IP · {SCHOOL_CONFIG.name}
+          </span>
         </div>
-      </section>
+        <h1 className="mt-2.5 text-xl font-extrabold text-slate-900 sm:text-2xl dark:text-slate-50">
+          Gửi Tâm sự &amp; Tố giác
+        </h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+          Chọn chế độ Ẩn danh hoặc Định danh kín, điền nội dung chia sẻ và đặt PIN 4 số để nhận Mã
+          hồ sơ trò chuyện 2 chiều với Tổ tư vấn.
+        </p>
+      </div>
 
       {/* FORM GỬI TÂM SỰ */}
       <form
@@ -968,31 +948,46 @@ export default function StudentSubmitView({ onOpenInboxWithCase, onGoToInbox }) 
             className="mt-2 w-full rounded-2xl border border-sage-300 bg-white p-4 text-base leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-sage-600 focus:outline-none focus:ring-2 focus:ring-sage-500/30 dark:border-sage-700 dark:bg-[#0f1714] dark:text-slate-100 dark:placeholder:text-slate-500"
           />
 
-          {/* Khu vực đính kèm ảnh minh chứng */}
+          {/* Khu vực đính kèm ảnh & video minh chứng */}
           <div className="mt-3 rounded-2xl border border-dashed border-sage-300 bg-sage-50/50 p-4 dark:border-sage-700 dark:bg-[#101916]">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                  Kho minh chứng đính kèm (không bắt buộc, tối đa 3 ảnh)
+                  Kho minh chứng đính kèm (tối đa 3 tệp: Ảnh ≤5MB, Video ≤25MB)
                 </p>
                 <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                  Tự động xóa dữ liệu vị trí/thiết bị (EXIF) trước khi lưu trữ an toàn qua
+                  Ảnh được tự động xóa dữ liệu vị trí/thiết bị (EXIF) trước khi lưu trữ an toàn qua
                   Cloudinary.
                 </p>
               </div>
 
               <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-sage-300 bg-white px-4 py-2 text-xs font-bold text-sage-800 shadow-sm transition hover:bg-sage-100 dark:border-sage-700 dark:bg-[#141f1b] dark:text-sage-200 dark:hover:bg-sage-900">
                 <ImagePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{uploadingImage ? 'Đang xử lý ảnh...' : 'Chọn ảnh bằng chứng'}</span>
+                <span>{uploadingImage ? 'Đang tải lên...' : 'Chọn ảnh / video'}</span>
                 <input
                   type="file"
-                  accept="image/jpeg,image/png,image/webp"
+                  accept="image/*,video/*"
                   disabled={uploadingImage || evidenceImages.length >= 3}
                   onChange={handleEvidenceSelect}
                   className="sr-only"
                 />
               </label>
             </div>
+
+            {uploadingImage && (
+              <div className="mt-3 space-y-1">
+                <div className="flex items-center justify-between text-xs font-semibold text-sage-800 dark:text-sage-200">
+                  <span>Đang tải tệp lên Cloudinary...</span>
+                  <span className="tabular-nums">{uploadProgress}%</span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-sage-200 dark:bg-sage-900">
+                  <div
+                    className="h-full rounded-full bg-sage-600 transition-all duration-200 dark:bg-sage-400"
+                    style={{ width: `${Math.max(8, uploadProgress)}%` }}
+                  />
+                </div>
+              </div>
+            )}
 
             {imageError && (
               <p className="mt-2 text-xs font-medium text-red-700 dark:text-red-300">
@@ -1002,19 +997,29 @@ export default function StudentSubmitView({ onOpenInboxWithCase, onGoToInbox }) 
 
             {evidenceImages.length > 0 && (
               <div className="mt-3 grid grid-cols-3 gap-2.5 sm:flex sm:flex-wrap">
-                {evidenceImages.map((img, idx) => (
+                {evidenceImages.map((item, idx) => (
                   <div
                     key={idx}
-                    className="group relative overflow-hidden rounded-xl border border-sage-300 bg-white shadow-sm dark:border-sage-700"
+                    className="group relative overflow-hidden rounded-xl border border-sage-300 bg-slate-900 shadow-sm dark:border-sage-700"
                   >
-                    <img
-                      src={img.url}
-                      alt={`Ảnh bằng chứng ${idx + 1}`}
-                      className="h-24 w-full object-cover sm:w-24"
-                    />
+                    {item.type === 'video' ? (
+                      <video
+                        src={item.url}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        className="h-24 w-full object-cover sm:w-28"
+                      />
+                    ) : (
+                      <img
+                        src={item.url}
+                        alt={item.name || `Ảnh bằng chứng ${idx + 1}`}
+                        className="h-24 w-full object-cover sm:w-24"
+                      />
+                    )}
                     <button
                       type="button"
-                      aria-label={`Xóa ảnh ${idx + 1}`}
+                      aria-label={`Xóa tệp ${idx + 1}`}
                       onClick={() =>
                         setEvidenceImages((prev) => prev.filter((_, i) => i !== idx))
                       }

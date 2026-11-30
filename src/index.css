@@ -20,13 +20,16 @@
     scroll-padding-top: calc(4.75rem + env(safe-area-inset-top, 0px));
     scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
     -webkit-text-size-adjust: 100%;
+    overflow-x: clip;
   }
 
   body {
     font-family: 'Be Vietnam Pro', Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
       Roboto, sans-serif;
     overflow-wrap: break-word;
+    overflow-x: clip;
     min-height: 100dvh;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
 
   h1,
@@ -52,31 +55,33 @@
   }
 }
 
-/* Native <dialog> modal scroll containment & styling */
-dialog.app-modal {
-  padding: 0;
-  border: none;
-  background: transparent;
-  max-width: calc(100vw - 1.5rem);
-  max-height: 90dvh;
-  margin: auto;
-  overflow: visible;
-}
+@layer components {
+  /* Native <dialog> modal scroll containment & styling */
+  dialog.app-modal {
+    padding: 0;
+    border: none;
+    background: transparent;
+    width: calc(100vw - 1.5rem);
+    max-height: 90dvh;
+    margin: auto;
+    overflow: visible;
+  }
 
-dialog.app-modal[open] {
-  display: flex;
-  flex-direction: column;
-}
+  dialog.app-modal[open] {
+    display: flex;
+    flex-direction: column;
+  }
 
-dialog.app-modal:modal {
-  overscroll-behavior: contain;
-}
+  dialog.app-modal:modal {
+    overscroll-behavior: contain;
+  }
 
-dialog.app-modal::backdrop {
-  background: rgba(13, 21, 18, 0.66);
-  backdrop-filter: blur(5px);
-  overflow: hidden;
-  overscroll-behavior: contain;
+  dialog.app-modal::backdrop {
+    background: rgba(13, 21, 18, 0.66);
+    backdrop-filter: blur(5px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
 }
 
 /* Safe-area utility helpers */
