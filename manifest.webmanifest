@@ -1,0 +1,16 @@
+{
+  "name": "An Tâm Học Đường – Sổ tay Tâm lý Ẩn danh 2 Chiều",
+  "short_name": "An Tâm Học Đường",
+  "description": "Sổ tay sức khỏe tâm lý và phòng chống bạo lực học đường ẩn danh 2 chiều dành cho học sinh THCS.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f8f5",
+  "theme_color": "#528d68",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

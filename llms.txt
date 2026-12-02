@@ -1,0 +1,31 @@
+# An Tâm Học Đường – Sổ tay Sức khỏe Tâm lý & Phòng chống Bạo lực học đường
+
+> Dự án Khoa học Kỹ thuật (KHKT) cấp THCS | URL: https://an-toan-hoc-duong.netlify.app/
+
+## 1. Mục tiêu KHKT
+**An Tâm Học Đường** là nền tảng web hỗ trợ học sinh THCS chia sẻ áp lực tâm lý, mâu thuẫn bạn bè/gia đình và tố giác bạo lực học đường một cách an toàn, kịp thời. Hệ thống giải quyết 3 vấn đề thực tiễn tại trường học:
+- Học sinh ngại chia sẻ vì sợ lộ danh tính khi dùng hòm thư giấy hoặc mạng xã hội.
+- Bộ lọc từ khóa cứng dễ báo động giả với cách nói quá/tiếng lóng của tuổi teen.
+- Tổ tư vấn khó theo dõi, phản hồi 2 chiều và ưu tiên xử lý các ca nguy cơ cao theo thời gian thực.
+
+## 2. Kiến trúc công nghệ
+- **Frontend:** React (Vite) + Tailwind CSS + Lucide React Icons + Recharts (hỗ trợ Light Mode & Dark Mode chuẩn WCAG AA, tối ưu Mobile 375px, Tablet 768px, Desktop 1440px).
+- **Cơ sở dữ liệu thời gian thực:** Firebase Firestore (`onSnapshot`) kèm cơ chế **Local Demo Mode** (`localStorage`) tự động dự phòng khi ngoại tuyến (Zero-Crash).
+- **Lưu trữ minh chứng:** Cloudinary (`/auto/upload`, preset `an-toan-hoc-duong`) hỗ trợ cả Hình ảnh (`<= 5MB`) và Video (`<= 25MB`), tự động fallback sang IndexedDB nếu mất mạng.
+
+## 3. Cơ chế Bảo mật & Quyền riêng tư (Privacy by Design)
+- **Ẩn danh / Định danh linh hoạt:** Hỗ trợ 2 chế độ gửi ngay từ đầu form; học sinh ở chế độ Ẩn danh có thể chủ động chuyển sang Định danh trong Hộp thư 2 chiều khi cần gặp trực tiếp thầy cô.
+- **Cô lập dữ liệu phía Học sinh:** Trình duyệt học sinh không tải danh sách hồ sơ của người khác; chỉ Tổ tư vấn sau khi xác thực PIN mới đồng bộ toàn bộ Dashboard.
+- **Bảo vệ PIN & Chống dò mã:** Mật khẩu phụ 4 số được băm một chiều SHA-256 kèm muối theo Mã hồ sơ; giới hạn tối đa 5 lần thử sai trước khi tạm khóa 30 giây.
+- **Xóa EXIF & Che mờ minh chứng:** Ảnh đính kèm được vẽ lại qua HTMLCanvas để xóa sạch dữ liệu GPS/thiết bị trước khi tải lên Cloudinary; trên Dashboard Tổ tư vấn, kho minh chứng có lớp che mờ bảo vệ mặc định.
+- **Giới hạn y khoa:** Hệ thống hỗ trợ sàng lọc sớm nguy cơ, không thay thế chẩn đoán y khoa hay bác sĩ chuyên khoa.
+
+## 4. Thuật toán Sàng lọc 3 Lớp
+1. **Lớp 1 – Bộ lọc Ngữ cảnh Tuổi teen:** Nhận diện tiếng lóng/nói quá (như *"chết mất vì đề Toán"*, *"nhảy lầu vì bài kiểm tra"*) để chống báo động giả, đồng thời bắt các tín hiệu nguy cơ cao và viết tắt tự hại.
+2. **Lớp 2 – Thang đo Tâm lý & Hybrid AI:** Kích hoạt 4 câu hỏi rút gọn từ thang đo vị thành niên **DASS-21 / SDQ** (0–3 điểm/câu), kết hợp phân tích ngữ nghĩa Hybrid AI (`/api/analyze` + heuristic nội bộ) để phân loại **Mức Xanh**, **Mức Vàng**, **Mức Đỏ**.
+3. **Lớp 3 – Hộp thư 2 chiều & Giao thức 111:** Cấp Mã bí mật (`AT-XXXX`) + PIN 4 số; Mức Xanh/Vàng nhận cẩm nang kỹ năng & bài tập thở 4-7-8; Mức Đỏ đẩy lên đầu Dashboard Tổ tư vấn và hiển thị nút gọi khẩn **Tổng đài Quốc gia Bảo vệ Trẻ em 111**.
+
+## 5. Hướng dẫn trải nghiệm nhanh (Dành cho Ban giám khảo)
+- **Gửi tâm sự:** Mở mục *Gửi Tâm sự & Tố giác*, bấm 1 trong 3 tình huống mẫu thử nhanh hoặc tự nhập nội dung, chọn chế độ Ẩn danh/Định danh và đặt PIN `1234`.
+- **Hộp thư 2 chiều:** Mở *Hộp thư 2 chiều*, có thể dùng nhanh hồ sơ mẫu `AT-5208` (Mức Vàng) hoặc `AT-9104` (Mức Đỏ) với PIN `1234`.
+- **Góc Tổ Tư vấn:** Mở *Góc Tổ Tư vấn* và nhập mã PIN demo `1234` để xem biểu đồ thống kê, danh sách hồ sơ ưu tiên Mức Đỏ, kho minh chứng và chat phản hồi trực tiếp.
