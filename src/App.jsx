@@ -1,10 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  Cloud,
-  CloudOff,
   HeartHandshake,
-  HelpCircle,
   Home,
   KeyRound,
   LayoutDashboard,
@@ -29,9 +26,9 @@ const StudentInboxView = lazy(() => import('./components/StudentInboxView'));
 const SkillsLibraryView = lazy(() => import('./components/SkillsLibraryView'));
 const CounselorDashboardView = lazy(() => import('./components/CounselorDashboardView'));
 const TransparencyView = lazy(() => import('./components/TransparencyView'));
-import FirebaseGuideModal from './components/FirebaseGuideModal';
 import QrDemoModal from './components/QrDemoModal';
 import ModalDialog from './components/ModalDialog';
+import ErrorBoundary from './components/ErrorBoundary';
 
 function getSystemPrefersDark() {
   return Boolean(
@@ -70,7 +67,6 @@ export default function App() {
   // Dữ liệu hồ sơ realtime (CHỈ subscribe khi Tổ tư vấn đã mở khóa PIN)
   const [cases, setCases] = useState([]);
   const [storageMode] = useState(() => getStorageMode());
-  const [showFirebaseGuide, setShowFirebaseGuide] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
 
   // Phiên đăng nhập Tổ tư vấn (PIN mặc định 1234, có rate limit 5 lần sai)
@@ -138,7 +134,8 @@ export default function App() {
   );
 
   const navigateTo = useCallback((tabId) => {
-    setActiveTab(tabId);
+    const safeTab = typeof tabId === 'string' && tabId.trim() ? tabId.trim() : 'home';
+    setActiveTab(safeTab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -307,50 +304,9 @@ export default function App() {
       </header>
 
       {/* ==================== STATUS BAR (FIREBASE / LOCAL DEMO) ==================== */}
-      <div className="border-b border-sage-200/70 bg-sage-100/60 dark:border-sage-800/70 dark:bg-[#111e18]">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-1.5 text-xs sm:px-5">
-          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-            {storageMode === 'firebase' ? (
-              <>
-                <Cloud
-                  className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
-                  aria-hidden="true"
-                />
-                <span className="truncate font-semibold text-emerald-900 dark:text-emerald-200">
-                  Firebase Realtime đang bật
-                  <span className="hidden sm:inline"> · Đồng bộ trực tiếp đa thiết bị</span>
-                </span>
-              </>
-            ) : (
-              <>
-                <CloudOff
-                  className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300"
-                  aria-hidden="true"
-                />
-                <span className="truncate font-medium text-slate-800 dark:text-slate-200">
-                  <strong>Local Demo Mode</strong>
-                  <span className="hidden sm:inline">
-                    {' '}
-                    (tự động dự phòng khi chưa kết nối Firebase)
-                  </span>
-                </span>
-              </>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowFirebaseGuide(true)}
-            className="inline-flex min-h-[34px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-sage-800 ring-1 ring-sage-300 transition hover:bg-sage-50 dark:bg-[#141f1b] dark:text-sage-200 dark:ring-sage-700 dark:hover:bg-sage-900"
-          >
-            <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="sm:hidden">Kết nối</span>
-            <span className="hidden sm:inline">Chi tiết kết nối</span>
-          </button>
-        </div>
-      </div>
-
       {/* ==================== MAIN CONTENT (SINGLE-FOCUS VIEWS) ==================== */}
       <main className="mx-auto max-w-6xl px-3 py-4 pb-28 sm:px-5 sm:py-6 md:pb-14">
+        <ErrorBoundary onReset={() => navigateTo('home')}>
         {activeTab !== 'home' && (
           <div className="mb-4">
             <button
@@ -409,12 +365,13 @@ export default function App() {
 
           {activeTab === 'transparency' && <TransparencyView />}
         </Suspense>
+        </ErrorBoundary>
       </main>
 
       {/* ==================== MOBILE BOTTOM NAVIGATION BAR (< 768px) ==================== */}
       <nav
         aria-label="Điều hướng di động"
-        className="safe-bottom-bar fixed inset-x-0 bottom-0 z-30 border-t border-sage-200 bg-white/95 pt-1.5 backdrop-blur-md md:hidden dark:border-sage-800 dark:bg-[#111c17]/95"
+        className="safe-bottom-bar fixed inset-x-0 bottom-0 z-30 border-t border-sage-200 bg-white/95 pb-11 pt-1.5 backdrop-blur-md md:hidden dark:border-sage-800 dark:bg-[#111c17]/95"
       >
         <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
           {navItems.map((item) => {
@@ -514,12 +471,6 @@ export default function App() {
           </div>
         </form>
       </ModalDialog>
-
-      <FirebaseGuideModal
-        open={showFirebaseGuide}
-        onClose={() => setShowFirebaseGuide(false)}
-        storageMode={storageMode}
-      />
 
       <QrDemoModal open={showQrModal} onClose={() => setShowQrModal(false)} />
     </div>

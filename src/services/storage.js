@@ -194,7 +194,7 @@ export async function uploadMediaEvidence(file, { onProgress } = {}) {
  * - Giữ nguyên link cục bộ (data:, blob:, indexeddb) hoặc link đã có tham số biến đổi.
  */
 export function getOptimizedCloudinaryUrl(url, options = {}) {
-  if (!url || typeof url !== 'string') return url;
+  if (typeof url !== 'string' || !url) return '';
   if (url.startsWith('data:') || url.startsWith('blob:')) return url;
 
   const width = options.width || (options.thumbnail ? 480 : 1200);
@@ -223,4 +223,44 @@ export function getOptimizedCloudinaryUrl(url, options = {}) {
   }
 
   return url;
+}
+
+/**
+ * Chuẩn hóa an toàn dữ liệu đính kèm (hỗ trợ cả string URL lẫn object từ Firestore cũ/mới)
+ */
+export function normalizeAttachments(...sources) {
+  const result = [];
+  for (const src of sources) {
+    if (!src) continue;
+    const list = Array.isArray(src) ? src : [src];
+    for (const item of list) {
+      if (!item) continue;
+      if (typeof item === 'string') {
+        const cleanUrl = item.trim();
+        if (!cleanUrl) continue;
+        const isVideo =
+          /\.(mp4|webm|mov)(\?|$)/i.test(cleanUrl) || cleanUrl.includes('/video/upload/');
+        result.push({
+          url: cleanUrl,
+          type: isVideo ? 'video' : 'image',
+          name: 'Minh chứng',
+        });
+      } else if (typeof item === 'object') {
+        const cleanUrl = String(item.url || item.secure_url || item.src || '').trim();
+        if (!cleanUrl) continue;
+        const typeStr = String(item.type || item.resource_type || '').toLowerCase();
+        const isVideo =
+          typeStr.includes('video') ||
+          /\.(mp4|webm|mov)(\?|$)/i.test(cleanUrl) ||
+          cleanUrl.includes('/video/upload/');
+        result.push({
+          ...item,
+          url: cleanUrl,
+          type: isVideo ? 'video' : 'image',
+          name: item.name || 'Minh chứng',
+        });
+      }
+    }
+  }
+  return result;
 }

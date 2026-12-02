@@ -419,7 +419,7 @@ export default function StudentSubmitView({ onOpenInboxWithCase, onGoToInbox }) 
                 <p className="mt-1 text-sm text-red-900/90 dark:text-red-200">
                   Hệ thống nhận thấy em đang ở trong tình huống có nguy cơ ảnh hưởng đến an toàn
                   hoặc sức khỏe tinh thần. Hồ sơ đã được đẩy lên <strong>ưu tiên số 1</strong> của
-                  Tổ tư vấn {SCHOOL_CONFIG.name}.
+                  Tổ tư vấn nhà trường.
                 </p>
               </div>
             </div>
@@ -711,7 +711,7 @@ export default function StudentSubmitView({ onOpenInboxWithCase, onGoToInbox }) 
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-sage-600 px-3 py-1 text-xs font-bold text-white dark:bg-sage-500 dark:text-slate-950">
             <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-            Không lưu IP · {SCHOOL_CONFIG.name}
+            Không lưu IP · Bảo mật ẩn danh
           </span>
         </div>
         <h1 className="mt-2.5 text-xl font-extrabold text-slate-900 sm:text-2xl dark:text-slate-50">

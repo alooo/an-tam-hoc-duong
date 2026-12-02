@@ -60,10 +60,6 @@ export default function HomeHubView({ onNavigate, onOpenCounselor }) {
             <Lock className="h-3.5 w-3.5" aria-hidden="true" />
             Ẩn danh hoặc Định danh kín
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-sage-200 bg-sage-50/80 px-3 py-1 text-xs font-semibold text-sage-800 dark:border-sage-700 dark:bg-[#101916] dark:text-sage-200">
-            <ShieldCheck className="h-3.5 w-3.5 text-sage-600 dark:text-sage-400" aria-hidden="true" />
-            {SCHOOL_CONFIG.name}
-          </span>
         </div>
 
         <h1 className="mt-3.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl dark:text-slate-50">

@@ -20,9 +20,14 @@ import {
   subscribeCaseByCode,
   verifyCaseAccess,
 } from '../services/db';
-import { getOptimizedCloudinaryUrl, uploadMediaEvidence } from '../services/storage';
+import {
+  getOptimizedCloudinaryUrl,
+  normalizeAttachments,
+  uploadMediaEvidence,
+} from '../services/storage';
 import { RISK_META } from '../utils/riskAnalyzer';
 import ModalDialog from './ModalDialog';
+import ErrorBoundary from './ErrorBoundary';
 
 function formatTime(iso) {
   if (!iso) return '';
@@ -537,9 +542,16 @@ export default function StudentInboxView({ prefillCredentials, onClearPrefill })
                     }`}
                   >
                     {msg.text && <p className="whitespace-pre-wrap break-words">{msg.text}</p>}
-                    {msg.attachments?.length > 0 && (
+                    {(() => {
+                      const msgAttachments = normalizeAttachments(
+                        msg.attachments,
+                        msg.media,
+                        msg.files
+                      );
+                      if (msgAttachments.length === 0) return null;
+                      return (
                       <div className="mt-2 space-y-2">
-                        {msg.attachments.map((att, idx) =>
+                        {msgAttachments.map((att, idx) =>
                           att.type === 'video' ? (
                             <video
                               key={idx}
@@ -565,7 +577,8 @@ export default function StudentInboxView({ prefillCredentials, onClearPrefill })
                           )
                         )}
                       </div>
-                    )}
+                      );
+                    })()}
                     {msg.imageUrl && !msg.attachments?.length && (
                       <button
                         type="button"

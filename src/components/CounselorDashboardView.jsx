@@ -34,6 +34,7 @@ import {
   YAxis,
 } from 'recharts';
 import { CATEGORIES, LAYER2_QUESTIONS, RISK_META } from '../utils/riskAnalyzer';
+import { getOptimizedCloudinaryUrl, normalizeAttachments } from '../services/storage';
 import {
   exportAnonymizedCsv,
   resetLocalDemoData,
@@ -113,6 +114,8 @@ export default function CounselorDashboardView({
   const [searchQuery, setSearchQuery] = useState('');
   const [riskFilter, setRiskFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const [identityFilter, setIdentityFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [selectedCaseId, setSelectedCaseId] = useState(null);
 
   const [replyText, setReplyText] = useState('');
@@ -158,6 +161,17 @@ export default function CounselorDashboardView({
   }, [selectedCase?.id]);
 
   // Thống kê KPI & 2 Biểu đồ cột nổi bật
+  const evidenceList = useMemo(
+    () =>
+      normalizeAttachments(
+        selectedCase?.evidenceImages,
+        selectedCase?.attachments,
+        selectedCase?.media,
+        selectedCase?.files
+      ),
+    [selectedCase]
+  );
+
   const stats = useMemo(() => {
     const total = cases.length;
     const red = cases.filter((c) => c.riskLevel === 'red').length;
@@ -214,9 +228,12 @@ export default function CounselorDashboardView({
 
   const filteredCases = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return cases.filter((item) => {
+    const list = cases.filter((item) => {
       if (riskFilter !== 'all' && item.riskLevel !== riskFilter) return false;
       if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
+      if (identityFilter === 'anonymous' && item.identityDisclosure?.consented) return false;
+      if (identityFilter === 'identified' && !item.identityDisclosure?.consented) return false;
+      if (statusFilter !== 'all' && (item.status || 'new') !== statusFilter) return false;
       if (q) {
         const matchCode = item.id.toLowerCase().includes(q);
         const matchContent = (item.content || '').toLowerCase().includes(q);
@@ -225,7 +242,14 @@ export default function CounselorDashboardView({
       }
       return true;
     });
-  }, [cases, riskFilter, categoryFilter, searchQuery]);
+
+    // Đẩy các hồ sơ đã giải quyết (status === 'resolved') xuống dưới cùng
+    return [...list].sort((a, b) => {
+      const aResolved = a.status === 'resolved' ? 1 : 0;
+      const bResolved = b.status === 'resolved' ? 1 : 0;
+      return aResolved - bResolved;
+    });
+  }, [cases, riskFilter, categoryFilter, identityFilter, statusFilter, searchQuery]);
 
   const handleSendCounselorReply = async (e) => {
     e.preventDefault();
@@ -631,6 +655,39 @@ export default function CounselorDashboardView({
                 ))}
               </select>
             </div>
+
+            <div>
+              <label htmlFor="filter-identity" className="sr-only">
+                Lọc theo danh tính
+              </label>
+              <select
+                id="filter-identity"
+                value={identityFilter}
+                onChange={(e) => setIdentityFilter(e.target.value)}
+                className="min-h-[44px] w-full rounded-xl border border-sage-300 bg-white px-3 text-base text-slate-900 focus:border-sage-600 focus:outline-none sm:w-auto dark:border-sage-700 dark:bg-[#0f1714] dark:text-slate-100"
+              >
+                <option value="all">Tất cả danh tính</option>
+                <option value="anonymous">Ẩn danh</option>
+                <option value="identified">Định danh</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="filter-status" className="sr-only">
+                Lọc theo trạng thái
+              </label>
+              <select
+                id="filter-status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="min-h-[44px] w-full rounded-xl border border-sage-300 bg-white px-3 text-base text-slate-900 focus:border-sage-600 focus:outline-none sm:w-auto dark:border-sage-700 dark:bg-[#0f1714] dark:text-slate-100"
+              >
+                <option value="all">Tất cả trạng thái</option>
+                <option value="new">Mới</option>
+                <option value="in_progress">Đang hỗ trợ</option>
+                <option value="resolved">Đã giải quyết</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -939,12 +996,11 @@ export default function CounselorDashboardView({
                 {selectedCase.content}
               </p>
 
-              {selectedCase.evidenceImages?.length > 0 && (
+              {evidenceList.length > 0 && (
                 <div className="mt-4 border-t border-sage-100 pt-3 dark:border-sage-800">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      Kho minh chứng đính kèm ({selectedCase.evidenceImages.length} ảnh · Đã xóa
-                      EXIF):
+                      Kho minh chứng đính kèm ({evidenceList.length} tệp · Đã xóa EXIF):
                     </p>
                     <button
                       type="button"
@@ -965,11 +1021,7 @@ export default function CounselorDashboardView({
                     </button>
                   </div>
                   <div className="mt-2.5 flex flex-wrap gap-3">
-                    {selectedCase.evidenceImages.map((rawItem, idx) => {
-                      const item =
-                        typeof rawItem === 'string'
-                          ? { url: rawItem, type: 'image', name: `minh-chung-${idx + 1}.jpg` }
-                          : rawItem;
+                    {evidenceList.map((item, idx) => {
                       const isVideo = item.type === 'video';
                       return (
                         <div
@@ -1031,60 +1083,6 @@ export default function CounselorDashboardView({
                   </div>
                 </div>
               )}
-            </div>
-
-            {/* Log phân tích Lớp 1 & Điểm Lớp 2 */}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-sage-200 bg-sage-50/60 p-3.5 dark:border-sage-800 dark:bg-[#101916]">
-                <h2 className="text-xs font-bold uppercase tracking-wide text-sage-800 dark:text-sage-300">
-                  Log Lớp 1 – Bộ lọc ngữ cảnh tuổi teen
-                </h2>
-                <p className="mt-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  {selectedCase.layer1Log?.contextLabel}
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
-                  {selectedCase.layer1Log?.explanation}
-                </p>
-                {selectedCase.layer1Log?.matchedSlang?.length > 0 && (
-                  <p className="mt-2 text-xs text-emerald-800 dark:text-emerald-300">
-                    <strong>Tiếng lóng nhận diện:</strong>{' '}
-                    {selectedCase.layer1Log.matchedSlang.join(', ')}
-                  </p>
-                )}
-                {selectedCase.layer1Log?.matchedSevereSignals?.length > 0 && (
-                  <p className="mt-1.5 text-xs text-red-700 dark:text-red-300">
-                    <strong>Tín hiệu nguy cơ cao:</strong>{' '}
-                    {selectedCase.layer1Log.matchedSevereSignals.join(', ')}
-                  </p>
-                )}
-              </div>
-
-              <div className="rounded-xl border border-sage-200 bg-sage-50/60 p-3.5 dark:border-sage-800 dark:bg-[#101916]">
-                <h2 className="text-xs font-bold uppercase tracking-wide text-sage-800 dark:text-sage-300">
-                  Lớp 2 – Thang đo DASS-21/SDQ &amp; AI
-                </h2>
-                <p className="mt-1.5 text-sm font-bold text-slate-900 dark:text-slate-100">
-                  {selectedCase.layer2Assessment?.completed
-                    ? `Điểm sàng lọc: ${selectedCase.layer2Assessment.totalScore} / ${selectedCase.layer2Assessment.maxScore} điểm`
-                    : 'Không cần kích hoạt bảng hỏi Lớp 2'}
-                </p>
-                {selectedCase.layer2Assessment?.completed &&
-                  selectedCase.layer2Assessment?.answers?.length === 4 && (
-                    <ul className="mt-1.5 space-y-1 text-xs text-slate-700 dark:text-slate-300">
-                      {LAYER2_QUESTIONS.map((q, idx) => (
-                        <li key={q.id} className="flex justify-between gap-2">
-                          <span className="truncate">{q.dimension}</span>
-                          <strong className="shrink-0 font-mono">
-                            {selectedCase.layer2Assessment.answers[idx]}/3
-                          </strong>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                <p className="mt-2 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
-                  {selectedCase.layer2Assessment?.aiSummary}
-                </p>
-              </div>
             </div>
 
             {/* Trạng thái mở danh tính */}
